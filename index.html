@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Random Tên Lớp — Vòng Quay & Bốc Thăm</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            'card': '0 14px 36px -10px rgba(15, 23, 42, 0.12)',
+            'cta': '0 12px 28px -6px rgba(124, 58, 237, 0.45)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Ngăn cuộn ngang trên thiết bị di động */
+    html, body {
+      overflow-x: hidden;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Nền lưới nhẹ nhàng mang hơi hướng hiện đại */
+    .bg-app-mesh {
+      background-color: #f8fafc;
+      background-image:
+        radial-gradient(at 10% 10%, rgba(124, 58, 237, 0.11) 0px, transparent 50%),
+        radial-gradient(at 90% 15%, rgba(236, 72, 153, 0.10) 0px, transparent 48%),
+        radial-gradient(at 50% 95%, rgba(14, 165, 233, 0.09) 0px, transparent 52%);
+    }
+
+    /* Hiệu ứng rung nhẹ của kim chỉ khi chạm từng ô */
+    @keyframes pointerFlick {
+      0% { transform: translateX(-50%) rotate(0deg); }
+      35% { transform: translateX(-50%) rotate(-22deg); }
+      100% { transform: translateX(-50%) rotate(0deg); }
+    }
+    .pointer-flick {
+      animation: pointerFlick 0.11s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Hiệu ứng nổi thẻ kết quả */
+    @keyframes popSpring {
+      0% { opacity: 0; transform: scale(0.9) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popSpring 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Thanh cuộn mỏng gọn */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-app-mesh min-h-screen flex flex-col">
+
+  <!-- Canvas pháo giấy toàn màn hình -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <!-- Thanh tiêu đề trên cùng -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-3xl mx-auto px-3.5 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-violet-600 via-fuchsia-500 to-amber-400 flex items-center justify-center text-white font-black shadow-sm shrink-0">
+          🎲
+        </div>
+        <div class="truncate">
+          <h1 class="font-extrabold text-sm sm:text-base text-slate-900 truncate">Random Tên Lớp</h1>
+          <p class="text-[11px] text-slate-500 truncate">19 thành viên • Vòng quay &amp; đa lượt</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Số người đang bật tham gia -->
+        <span id="activePill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-violet-100 text-violet-700 border border-violet-200">
+          19/19
+        </span>
+
+        <!-- Nút chia sẻ nhanh cho lớp -->
+        <button id="shareBtn" type="button" title="Chia sẻ cho lớp"
+          class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span class="hidden sm:inline">Chia sẻ</span>
+        </button>
+
+        <!-- Nút bật/tắt âm thanh -->
+        <button id="muteBtn" type="button" title="Bật / Tắt âm thanh"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 active:scale-95 transition">
+          <svg id="iconSoundOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" class="w-4 h-4 hidden text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nội dung chính tối ưu dọc cho điện thoại -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-5 py-4 space-y-4">
+
+    <!-- KHỐI VÒNG QUAY & NÚT QUAY CHÍNH -->
+    <section class="bg-white rounded-3xl shadow-card border border-slate-200/80 p-4 sm:p-6 flex flex-col items-center">
+      <!-- Trạng thái lượt hiện tại khi chạy nhiều lần -->
+      <div id="roundBanner" class="hidden w-full mb-3 px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-semibold flex items-center justify-between">
+        <span id="roundBannerText">Lần random 1 / 3</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 text-[11px] font-bold">Đang chạy</span>
+      </div>
+
+      <!-- Khung vòng quay tròn -->
+      <div id="wheelBox" class="relative w-full max-w-[320px] sm:max-w-[380px] aspect-square flex items-center justify-center my-1">
+        <!-- Kim chỉ đỉnh 12 giờ -->
+        <div id="wheelPointer" class="absolute -top-2.5 left-1/2 -translate-x-1/2 z-20 origin-top drop-shadow">
+          <svg width="36" height="42" viewBox="0 0 36 42" fill="none">
+            <path d="M18 40L3.5 13C1.8 9.8 4.1 6 7.8 6H28.2C31.9 6 34.2 9.8 32.5 13L18 40Z" fill="#f43f5e" stroke="#ffffff" stroke-width="3"/>
+            <circle cx="18" cy="13" r="3.5" fill="#ffffff"/>
+          </svg>
+        </div>
+
+        <canvas id="wheelCanvas" class="w-full h-full rounded-full relative z-10 cursor-pointer"></canvas>
+
+        <!-- Nút quay ở tâm -->
+        <button id="centerSpinBtn" type="button"
+          class="absolute z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border-4 border-violet-600 shadow-lg flex items-center justify-center font-black text-xs sm:text-sm text-violet-700 tracking-wide hover:scale-105 active:scale-95 transition disabled:opacity-50">
+          QUAY
+        </button>
+      </div>
+
+      <!-- Nút bấm chính dễ chạm bằng ngón cái -->
+      <div class="w-full max-w-md mt-4 space-y-2">
+        <button id="mainSpinBtn" type="button"
+          class="w-full py-3.5 sm:py-4 px-5 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 hover:brightness-105 text-white font-extrabold text-sm sm:text-base shadow-cta active:scale-[0.98] transition flex items-center justify-center gap-2 disabled:opacity-50">
+          <span>🎯</span>
+          <span id="mainSpinLabel">RANDOM NGAY (1 người × 1 lần)</span>
+        </button>
+
+        <div class="flex gap-2">
+          <button id="restoreAllBtn" type="button"
+            class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs active:scale-[0.98] transition">
+            ↺ Bật lại tất cả (<span id="inactiveCountLabel">0</span> đang ẩn)
+          </button>
+          <button id="shuffleBtn" type="button"
+            class="py-2.5 px-3.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 font-semibold text-xs active:scale-[0.98] transition">
+            🔀 Xáo trộn
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KẾT QUẢ VỪA RANDOM -->
+    <section class="bg-white rounded-3xl shadow-card border border-slate-200/80 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="font-extrabold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+          <span>🏆</span> Kết quả random
+        </h2>
+        <button id="copyResultBtn" type="button" class="hidden text-xs font-bold text-violet-600 bg-violet-50 hover:bg-violet-100 px-3 py-1 rounded-xl transition">
+          Sao chép kết quả
+        </button>
+      </div>
+
+      <div id="resultEmpty" class="py-5 px-3 text-center text-xs sm:text-sm text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+        Chưa có kết quả. Bấm <strong class="text-slate-600">RANDOM NGAY</strong> để bắt đầu!
+      </div>
+
+      <div id="resultRoundsWrap" class="hidden space-y-2.5"></div>
+    </section>
+
+    <!-- THIẾT LẬP: SỐ NGƯỜI CẦN RANDOM & SỐ LẦN RANDOM -->
+    <section class="bg-white rounded-3xl shadow-card border border-slate-200/80 p-4 sm:p-5 space-y-4">
+      <h2 class="font-extrabold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+        <span>⚙️</span> Tùy chỉnh số người &amp; số lần random
+      </h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- (1) Số người cần random mỗi lượt -->
+        <div class="p-3.5 rounded-2xl bg-violet-50/70 border border-violet-100">
+          <div class="flex items-center justify-between mb-2">
+            <label for="pickCountInput" class="text-xs font-bold text-violet-950">
+              1. Số người cần random
+            </label>
+            <span class="text-[11px] font-semibold text-violet-700">Tối đa: <span id="maxPickText">19</span></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="decPickBtn" class="w-10 h-10 rounded-xl bg-white border border-violet-200 font-extrabold text-violet-700 text-lg active:scale-95 transition">−</button>
+            <input id="pickCountInput" type="number" min="1" max="100" value="1"
+              class="w-full h-10 text-center font-extrabold text-base bg-white border border-violet-200 rounded-xl text-violet-900 focus:outline-none focus:ring-2 focus:ring-violet-500" />
+            <button type="button" id="incPickBtn" class="w-10 h-10 rounded-xl bg-white border border-violet-200 font-extrabold text-violet-700 text-lg active:scale-95 transition">+</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 mt-2">
+            <button type="button" data-pick-preset="1" class="pick-preset py-1 rounded-lg text-[11px] font-bold bg-violet-600 text-white transition">1</button>
+            <button type="button" data-pick-preset="2" class="pick-preset py-1 rounded-lg text-[11px] font-bold bg-white text-violet-700 border border-violet-200 transition">2</button>
+            <button type="button" data-pick-preset="3" class="pick-preset py-1 rounded-lg text-[11px] font-bold bg-white text-violet-700 border border-violet-200 transition">3</button>
+            <button type="button" data-pick-preset="5" class="pick-preset py-1 rounded-lg text-[11px] font-bold bg-white text-violet-700 border border-violet-200 transition">5</button>
+          </div>
+        </div>
+
+        <!-- (2) Số lần random (số lượt/vòng) -->
+        <div class="p-3.5 rounded-2xl bg-fuchsia-50/70 border border-fuchsia-100">
+          <div class="flex items-center justify-between mb-2">
+            <label for="drawCountInput" class="text-xs font-bold text-fuchsia-950">
+              2. Số lần random (số lượt)
+            </label>
+            <span class="text-[11px] font-semibold text-fuchsia-700">1 – 20 lần</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="decDrawBtn" class="w-10 h-10 rounded-xl bg-white border border-fuchsia-200 font-extrabold text-fuchsia-700 text-lg active:scale-95 transition">−</button>
+            <input id="drawCountInput" type="number" min="1" max="20" value="1"
+              class="w-full h-10 text-center font-extrabold text-base bg-white border border-fuchsia-200 rounded-xl text-fuchsia-900 focus:outline-none focus:ring-2 focus:ring-fuchsia-500" />
+            <button type="button" id="incDrawBtn" class="w-10 h-10 rounded-xl bg-white border border-fuchsia-200 font-extrabold text-fuchsia-700 text-lg active:scale-95 transition">+</button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 mt-2">
+            <button type="button" data-draw-preset="1" class="draw-preset py-1 rounded-lg text-[11px] font-bold bg-fuchsia-600 text-white transition">1 lần</button>
+            <button type="button" data-draw-preset="2" class="draw-preset py-1 rounded-lg text-[11px] font-bold bg-white text-fuchsia-700 border border-fuchsia-200 transition">2 lần</button>
+            <button type="button" data-draw-preset="3" class="draw-preset py-1 rounded-lg text-[11px] font-bold bg-white text-fuchsia-700 border border-fuchsia-200 transition">3 lần</button>
+            <button type="button" data-draw-preset="5" class="draw-preset py-1 rounded-lg text-[11px] font-bold bg-white text-fuchsia-700 border border-fuchsia-200 transition">5 lần</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tùy chọn tránh trùng người qua các lần quay -->
+      <div class="flex items-center justify-between gap-3 pt-1">
+        <div>
+          <p class="text-xs sm:text-sm font-bold text-slate-800">Tự động tạm ẩn người đã trúng</p>
+          <p class="text-[11px] text-slate-500">Không bị gọi lặp lại trong các lượt tiếp theo</p>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input id="excludePickedToggle" type="checkbox" checked class="sr-only peer" />
+          <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-violet-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+        </label>
+      </div>
+    </section>
+
+    <!-- DANH SÁCH THÀNH VIÊN & THÊM NGƯỜI NGOÀI LỚP -->
+    <section class="bg-white rounded-3xl shadow-card border border-slate-200/80 p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="font-extrabold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+          <span>👥</span> Danh sách (<span id="memberTotalCount">19</span> người)
+        </h2>
+        <button id="reset19Btn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs active:scale-95 transition">
+          ↺ Khôi phục 19 người lớp
+        </button>
+      </div>
+
+      <!-- Form thêm tên mới (mặc định gắn thẻ "Ngoài lớp", có thể chọn "Trong lớp") -->
+      <form id="addPersonForm" class="p-3 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+        <label for="newPersonInput" class="block text-xs font-bold text-slate-700">
+          Thêm người mới (ví dụ: người ngoài lớp hoặc bạn mới)
+        </label>
+        <div class="flex gap-2">
+          <input id="newPersonInput" type="text" placeholder="Nhập tên, vd: Hùng ngoài lớp..."
+            class="flex-1 h-10 px-3 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+          <select id="newPersonTag"
+            class="h-10 px-2.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-violet-500">
+            <option value="outside" selected>Ngoài lớp</option>
+            <option value="class">Trong lớp</option>
+          </select>
+          <button type="submit"
+            class="h-10 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs sm:text-sm shrink-0 active:scale-95 transition">
+            + Thêm
+          </button>
+        </div>
+      </form>
+
+      <!-- Danh sách thẻ người chơi: chạm để ẩn/hiện, bấm × để xóa -->
+      <div>
+        <p class="text-[11px] text-slate-500 mb-2">
+          Chạm vào tên để <strong>tạm ẩn / bật lại</strong> • Bấm <strong class="text-rose-500">×</strong> để xóa khỏi danh sách.
+        </p>
+        <div id="memberChips" class="flex flex-wrap gap-1.5 max-h-60 overflow-y-auto p-1"></div>
+      </div>
+    </section>
+
+    <!-- LỊCH SỬ CÁC LẦN RANDOM -->
+    <section class="bg-white rounded-3xl shadow-card border border-slate-200/80 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="font-extrabold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+          <span>🕒</span> Lịch sử random
+        </h2>
+        <button id="clearHistoryBtn" type="button" class="text-xs font-bold text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition">
+          Xóa lịch sử
+        </button>
+      </div>
+      <div id="historyEmpty" class="py-4 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+        Chưa có lượt random nào được lưu.
+      </div>
+      <div id="historyList" class="space-y-2 max-h-56 overflow-y-auto"></div>
+    </section>
+
+  </main>
+
+  <!-- Toast thông báo gọn nhẹ trên mobile -->
+  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none w-full max-w-xs px-3"></div>
+
+  <script>
+    /**
+     * RANDOM TÊN LỚP - ỨNG DỤNG WEB ĐƠN TỆP CHO ĐIỆN THOẠI
+     * Nạp sẵn 19 thành viên lớp theo đúng thứ tự yêu cầu, hỗ trợ thêm người ngoài lớp,
+     * chọn số người mỗi lượt, chọn số lần random, âm thanh Web Audio API & chia sẻ lớp.
+     */
+    const DEFAULT_CLASS_19 = [
+      'Nam', 'Dương', 'Huy', 'Minh', 'Duy', 'Vanh', 'Tuấn', 'Đạt', 'Nanh',
+      'Bảo', 'Đức', 'Giang béo', 'An', 'Long', 'Thắng', 'Trung', 'Giang gầy',
+      'Khánh', 'Nhật'
+    ];
+
+    const SLICE_COLORS = [
+      '#7c3aed', '#ec4899', '#0ea5e9', '#10b981', '#f59e0b',
+      '#6366f1', '#f43f5e', '#14b8a6', '#8b5cf6', '#ef4444',
+      '#06b6d4', '#84cc16'
+    ];
+
+    const STORAGE_KEY = 'random_ten_lop_v1';
+
+    const state = {
+      members: [],
+      pickCount: 1,
+      drawCount: 1,
+      excludePicked: true,
+      muted: false,
+      history: [],
+      angle: 0,
+      isSpinning: false,
+      lastResult: null,
+    };
+
+    // ========================================================
+    // 1. ÂM THANH WEB AUDIO API (TÍCH TẮC KHI QUAY & FANFARE)
+    // ========================================================
+    let audioCtx = null;
+
+    function ensureAudioContext() {
+      if (state.muted) return null;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return null;
+      if (!audioCtx) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTickSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } catch (_) {}
+    }
+
+    function playWinFanfare() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+        const baseTime = ctx.currentTime;
+        notes.forEach((freq, idx) => {
+          const start = baseTime + idx * 0.09;
+          const dur = idx === notes.length - 1 ? 0.42 : 0.16;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + dur + 0.02);
+        });
+      } catch (_) {}
+    }
+
+    // ========================================================
+    // 2. LƯU TRỮ & NẠP DANH SÁCH MẶC ĐỊNH 19 NGƯỜI
+    // ========================================================
+    function createDefault19Members() {
+      return DEFAULT_CLASS_19.map((name, index) => ({
+        id: `class-${index}-${Date.now()}`,
+        name,
+        tag: 'class', // 'class' | 'outside'
+        active: true,
+      }));
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.members = createDefault19Members();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.members) && parsed.members.length > 0) {
+          state.members = parsed.members.map((m, idx) => ({
+            id: m.id || `m-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+            name: String(m.name || '').trim() || `Thành viên ${idx + 1}`,
+            tag: m.tag === 'outside' ? 'outside' : 'class',
+            active: m.active !== false,
+          }));
+        } else {
+          state.members = createDefault19Members();
+        }
+        state.pickCount = Math.max(1, parseInt(parsed.pickCount, 10) || 1);
+        state.drawCount = Math.min(20, Math.max(1, parseInt(parsed.drawCount, 10) || 1));
+        state.excludePicked = parsed.excludePicked !== false;
+        state.muted = Boolean(parsed.muted);
+        state.history = Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [];
+      } catch (_) {
+        state.members = createDefault19Members();
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          members: state.members,
+          pickCount: state.pickCount,
+          drawCount: state.drawCount,
+          excludePicked: state.excludePicked,
+          muted: state.muted,
+          history: state.history,
+        }));
+      } catch (_) {}
+    }
+
+    function getActiveMembers() {
+      return state.members.filter((m) => m.active);
+    }
+
+    // ========================================================
+    // 3. THÔNG BÁO TOAST & PHÁO GIẤY (CONFETTI)
+    // ========================================================
+    function showToast(message) {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      el.className = 'bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-lg animate-pop text-center';
+      el.textContent = message;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2100);
+    }
+
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function resizeConfetti() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+      confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+      confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function launchConfetti() {
+      resizeConfetti();
+      const colors = ['#7c3aed', '#ec4899', '#f59e0b', '#10b981', '#0ea5e9'];
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      confettiPieces = Array.from({ length: 65 }, () => ({
+        x: Math.random() * w,
+        y: -20 - Math.random() * h * 0.35,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 2.5 + Math.random() * 4.5,
+        size: 6 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.2,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      }));
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+      function tickConfetti() {
+        confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        let alive = false;
+        for (const p of confettiPieces) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          if (p.y < window.innerHeight + 30) {
+            alive = true;
+            confettiCtx.save();
+            confettiCtx.translate(p.x, p.y);
+            confettiCtx.rotate(p.rot);
+            confettiCtx.fillStyle = p.color;
+            confettiCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+            confettiCtx.restore();
+          }
+        }
+        if (alive) {
+          confettiAnimId = requestAnimationFrame(tickConfetti);
+        } else {
+          confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          confettiAnimId = null;
+        }
+      }
+      confettiAnimId = requestAnimationFrame(tickConfetti);
+    }
+
+    // ========================================================
+    // 4. VẼ VÒNG QUAY CANVAS SẮC NÉT TRÊN MỌI MÀN HÌNH
+    // ========================================================
+    const wheelCanvas = document.getElementById('wheelCanvas');
+    const wheelCtx = wheelCanvas.getContext('2d');
+
+    function syncWheelCanvasSize() {
+      const box = document.getElementById('wheelBox');
+      const rect = box.getBoundingClientRect();
+      const size = Math.max(200, Math.round(rect.width));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      wheelCanvas.width = Math.round(size * dpr);
+      wheelCanvas.height = Math.round(size * dpr);
+      wheelCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel(size);
+    }
+
+    function drawWheel(cssSize) {
+      const box = document.getElementById('wheelBox');
+      const size = cssSize || Math.max(200, Math.round(box.getBoundingClientRect().width));
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 6;
+
+      wheelCtx.clearRect(0, 0, size, size);
+      const active = getActiveMembers();
+
+      if (active.length === 0) {
+        wheelCtx.save();
+        wheelCtx.beginPath();
+        wheelCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+        wheelCtx.fillStyle = '#e2e8f0';
+        wheelCtx.fill();
+        wheelCtx.fillStyle = '#475569';
+        wheelCtx.font = '700 14px "Be Vietnam Pro", sans-serif';
+        wheelCtx.textAlign = 'center';
+        wheelCtx.textBaseline = 'middle';
+        wheelCtx.fillText('Không còn ai bật', cx, cy - 10);
+        wheelCtx.font = '500 12px "Be Vietnam Pro", sans-serif';
+        wheelCtx.fillText('Bấm "Bật lại tất cả"', cx, cy + 12);
+        wheelCtx.restore();
+        return;
+      }
+
+      const sliceAngle = (Math.PI * 2) / active.length;
+      const fontSize = Math.max(9.5, Math.min(14, Math.floor((radius * 0.78) / Math.max(active.length * 0.42, 6.5))));
+
+      active.forEach((person, idx) => {
+        const start = state.angle + idx * sliceAngle;
+        const end = start + sliceAngle;
+        const color = SLICE_COLORS[idx % SLICE_COLORS.length];
+
+        // Vẽ từng nan quạt
+        wheelCtx.beginPath();
+        wheelCtx.moveTo(cx, cy);
+        wheelCtx.arc(cx, cy, radius, start, end);
+        wheelCtx.closePath();
+        wheelCtx.fillStyle = color;
+        wheelCtx.fill();
+
+        wheelCtx.lineWidth = 2;
+        wheelCtx.strokeStyle = '#ffffff';
+        wheelCtx.stroke();
+
+        // Vẽ tên thành viên dọc theo nan quạt
+        wheelCtx.save();
+        wheelCtx.translate(cx, cy);
+        wheelCtx.rotate(start + sliceAngle / 2);
+        wheelCtx.fillStyle = '#ffffff';
+        wheelCtx.font = `700 ${fontSize}px "Be Vietnam Pro", sans-serif`;
+        wheelCtx.textAlign = 'right';
+        wheelCtx.textBaseline = 'middle';
+        wheelCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+        wheelCtx.shadowBlur = 3;
+
+        const maxLabelWidth = radius * 0.58;
+        let displayLabel = person.name;
+        while (displayLabel.length > 1 && wheelCtx.measureText(displayLabel).width > maxLabelWidth) {
+          displayLabel = displayLabel.slice(0, -1);
+        }
+        if (displayLabel !== person.name && displayLabel.length > 1) {
+          displayLabel = displayLabel.slice(0, -1) + '…';
+        }
+
+        wheelCtx.fillText(displayLabel, radius - 14, 0);
+        wheelCtx.restore();
+      });
+    }
+
+    // ========================================================
+    // 5. HIỂN THỊ GIAO DIỆN (CHIPS, KẾT QUẢ, LỊCH SỬ, NÚT)
+    // ========================================================
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function renderUI() {
+      const active = getActiveMembers();
+      const inactiveCount = state.members.length - active.length;
+
+      document.getElementById('activePill').textContent = `${active.length}/${state.members.length}`;
+      document.getElementById('memberTotalCount').textContent = state.members.length;
+      document.getElementById('inactiveCountLabel').textContent = inactiveCount;
+      document.getElementById('maxPickText').textContent = Math.max(1, active.length);
+
+      // Đồng bộ số người mỗi lượt & số lần random
+      const maxAllowedPick = Math.max(1, active.length);
+      if (state.pickCount > maxAllowedPick) state.pickCount = maxAllowedPick;
+      const pickInput = document.getElementById('pickCountInput');
+      pickInput.max = maxAllowedPick;
+      pickInput.value = state.pickCount;
+
+      const drawInput = document.getElementById('drawCountInput');
+      drawInput.value = state.drawCount;
+
+      document.getElementById('excludePickedToggle').checked = state.excludePicked;
+      document.getElementById('iconSoundOn').classList.toggle('hidden', state.muted);
+      document.getElementById('iconSoundOff').classList.toggle('hidden', !state.muted);
+
+      // Nhãn nút quay chính
+      document.getElementById('mainSpinLabel').textContent =
+        `RANDOM NGAY (${state.pickCount} người × ${state.drawCount} lần)`;
+
+      // Cập nhật màu nút preset nhanh
+      document.querySelectorAll('.pick-preset').forEach((btn) => {
+        const val = Number(btn.dataset.pickPreset);
+        const isActive = state.pickCount === val;
+        btn.className = `pick-preset py-1 rounded-lg text-[11px] font-bold transition ${
+          isActive
+            ? 'bg-violet-600 text-white'
+            : 'bg-white text-violet-700 border border-violet-200 hover:bg-violet-50'
+        }`;
+      });
+
+      document.querySelectorAll('.draw-preset').forEach((btn) => {
+        const val = Number(btn.dataset.drawPreset);
+        const isActive = state.drawCount === val;
+        btn.className = `draw-preset py-1 rounded-lg text-[11px] font-bold transition ${
+          isActive
+            ? 'bg-fuchsia-600 text-white'
+            : 'bg-white text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-50'
+        }`;
+      });
+
+      // Render danh sách thẻ người (có badge "Trong lớp" / "Ngoài lớp")
+      const chipsWrap = document.getElementById('memberChips');
+      chipsWrap.innerHTML = '';
+
+      if (state.members.length === 0) {
+        chipsWrap.innerHTML = '<p class="text-xs text-slate-400 italic py-2">Danh sách trống. Hãy thêm người hoặc bấm "Khôi phục 19 người lớp".</p>';
+      } else {
+        state.members.forEach((person) => {
+          const isOutside = person.tag === 'outside';
+          const chip = document.createElement('div');
+          chip.className = `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer select-none ${
+            person.active
+              ? (isOutside
+                  ? 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100/70'
+                  : 'bg-violet-50/90 border-violet-200 text-violet-950 hover:bg-violet-100/70')
+              : 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 line-through'
+          }`;
+
+          const badgeHtml = isOutside
+            ? '<span class="px-1.5 py-0.2 rounded-md text-[10px] font-extrabold bg-amber-500 text-white">Ngoài lớp</span>'
+            : '<span class="px-1.5 py-0.2 rounded-md text-[10px] font-bold bg-violet-200/80 text-violet-800">Lớp</span>';
+
+          chip.innerHTML = `
+            <span class="name-toggle">${escapeHtml(person.name)}</span>
+            ${badgeHtml}
+            <button type="button" aria-label="Xóa ${escapeHtml(person.name)}" class="del-btn ml-0.5 text-slate-400 hover:text-rose-600 font-extrabold text-sm leading-none px-0.5">×</button>
+          `;
+
+          chip.querySelector('.name-toggle').addEventListener('click', () => {
+            if (state.isSpinning) return;
+            person.active = !person.active;
+            persistState();
+            renderUI();
+          });
+
+          chip.querySelector('.del-btn').addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (state.isSpinning) return;
+            state.members = state.members.filter((m) => m.id !== person.id);
+            persistState();
+            renderUI();
+            showToast(`Đã xóa "${person.name}"`);
+          });
+
+          chipsWrap.appendChild(chip);
+        });
+      }
+
+      renderResultBox();
+      renderHistoryBox();
+      drawWheel();
+    }
+
+    function renderResultBox() {
+      const emptyEl = document.getElementById('resultEmpty');
+      const wrapEl = document.getElementById('resultRoundsWrap');
+      const copyBtn = document.getElementById('copyResultBtn');
+
+      if (!state.lastResult || !state.lastResult.rounds.length) {
+        emptyEl.classList.remove('hidden');
+        wrapEl.classList.add('hidden');
+        copyBtn.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      wrapEl.classList.remove('hidden');
+      copyBtn.classList.remove('hidden');
+      wrapEl.innerHTML = '';
+
+      state.lastResult.rounds.forEach((round) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-2xl bg-gradient-to-r from-violet-50/90 to-fuchsia-50/90 border border-violet-200/80 animate-pop';
+        const namesBadges = round.winners
+          .map((w) => `<span class="inline-flex items-center px-2.5 py-1 rounded-xl bg-white border border-violet-200 text-violet-900 font-extrabold text-xs sm:text-sm shadow-2xs">${escapeHtml(w.name)}</span>`)
+          .join(' ');
+
+        card.innerHTML = `
+          <div class="text-[11px] font-bold text-violet-700 mb-1.5">Lần ${round.roundNumber}</div>
+          <div class="flex flex-wrap gap-1.5">${namesBadges}</div>
+        `;
+        wrapEl.appendChild(card);
+      });
+    }
+
+    function renderHistoryBox() {
+      const emptyEl = document.getElementById('historyEmpty');
+      const listEl = document.getElementById('historyList');
+
+      if (!state.history.length) {
+        emptyEl.classList.remove('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.innerHTML = state.history.map((item) => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+            <span class="font-semibold text-slate-600">${escapeHtml(item.summary)}</span>
+            <span>${escapeHtml(item.time)}</span>
+          </div>
+          <div class="font-bold text-slate-800">${escapeHtml(item.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    // ========================================================
+    // 6. LOGIC QUAY VÒNG QUAY NHIỀU NGƯỜI × NHIỀU LẦN RANDOM
+    // ========================================================
+    function animateWheelToWinner(winnerIndex, activeCount, onComplete) {
+      const sliceAngle = (Math.PI * 2) / activeCount;
+      // Kim chỉ đặt tại đỉnh 12h (-PI/2 hoặc 3*PI/2 trong tọa độ Canvas)
+      const pointerAngle = Math.PI * 1.5;
+      const targetSliceCenter = winnerIndex * sliceAngle + sliceAngle / 2;
+
+      const fullCircle = Math.PI * 2;
+      const currentMod = ((state.angle % fullCircle) + fullCircle) % fullCircle;
+      let deltaToCenter = (pointerAngle - targetSliceCenter - currentMod) % fullCircle;
+      if (deltaToCenter < 0) deltaToCenter += fullCircle;
+
+      // Thêm khoảng lệch nhỏ ngẫu nhiên trong phạm vi ô để tự nhiên hơn
+      const jitter = (Math.random() - 0.5) * sliceAngle * 0.45;
+      const extraSpins = 4 + Math.floor(Math.random() * 2);
+      const totalDelta = extraSpins * fullCircle + deltaToCenter + jitter;
+
+      const startAngle = state.angle;
+      const duration = 1850;
+      const startTime = performance.now();
+      let lastTickSegment = Math.floor(startAngle / sliceAngle);
+
+      const pointerEl = document.getElementById('wheelPointer');
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        // Hàm giảm tốc mượt mà (ease-out cubic)
+        const eased = 1 - Math.pow(1 - progress, 3);
+        state.angle = startAngle + totalDelta * eased;
+
+        const currentSegment = Math.floor(state.angle / sliceAngle);
+        if (currentSegment !== lastTickSegment) {
+          lastTickSegment = currentSegment;
+          playTickSound();
+          pointerEl.classList.remove('pointer-flick');
+          void pointerEl.offsetWidth;
+          pointerEl.classList.add('pointer-flick');
+        }
+
+        drawWheel();
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          onComplete();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    function setSpinningControls(busy) {
+      state.isSpinning = busy;
+      document.getElementById('mainSpinBtn').disabled = busy;
+      document.getElementById('centerSpinBtn').disabled = busy;
+      document.getElementById('restoreAllBtn').disabled = busy;
+      document.getElementById('shuffleBtn').disabled = busy;
+      document.getElementById('reset19Btn').disabled = busy;
+      document.getElementById('roundBanner').classList.toggle('hidden', !busy);
+    }
+
+    function startRandomSession() {
+      if (state.isSpinning) return;
+      ensureAudioContext();
+
+      const activePool = getActiveMembers();
+      if (activePool.length === 0) {
+        showToast('Không còn ai đang bật! Bấm "Bật lại tất cả" nhé.');
+        return;
+      }
+
+      const perDraw = Math.max(1, Math.min(state.pickCount, activePool.length));
+      const totalDraws = Math.max(1, Math.min(20, state.drawCount));
+
+      // Kiểm tra xem nếu tự động ẩn người đã trúng thì có đủ người cho tất cả lượt không
+      if (state.excludePicked) {
+        const needed = perDraw * totalDraws;
+        if (needed > activePool.length) {
+          const maxPossibleDraws = Math.max(1, Math.floor(activePool.length / perDraw));
+          showToast(`Chỉ đủ người cho tối đa ${maxPossibleDraws} lần (${perDraw} người/lần).`);
+          return;
+        }
+      }
+
+      setSpinningControls(true);
+      const completedRounds = [];
+      let workingActiveIds = new Set(activePool.map((m) => m.id));
+
+      function runDrawRound(roundIdx) {
+        if (roundIdx >= totalDraws) {
+          state.lastResult = {
+            perDraw,
+            totalDraws,
+            rounds: completedRounds,
+          };
+
+          const flatNames = completedRounds.flatMap((r) => r.winners.map((w) => w.name));
+          const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+          state.history.unshift({
+            time: nowStr,
+            summary: `${perDraw} người × ${totalDraws} lần`,
+            text: flatNames.join(', '),
+          });
+          state.history = state.history.slice(0, 30);
+
+          if (state.excludePicked) {
+            const pickedIdSet = new Set(completedRounds.flatMap((r) => r.winners.map((w) => w.id)));
+            state.members.forEach((m) => {
+              if (pickedIdSet.has(m.id)) m.active = false;
+            });
+          }
+
+          persistState();
+          setSpinningControls(false);
+          renderUI();
+          playWinFanfare();
+          launchConfetti();
+          return;
+        }
+
+        document.getElementById('roundBannerText').textContent =
+          `Đang random lần ${roundIdx + 1} / ${totalDraws} (chọn ${perDraw} người)...`;
+
+        const candidates = state.members.filter((m) => m.active && workingActiveIds.has(m.id));
+        const roundWinners = [];
+
+        function pickOnePersonInRound(slotIdx) {
+          if (slotIdx >= perDraw) {
+            completedRounds.push({
+              roundNumber: roundIdx + 1,
+              winners: roundWinners,
+            });
+            setTimeout(() => runDrawRound(roundIdx + 1), 320);
+            return;
+          }
+
+          const currentWheelList = getActiveMembers();
+          const eligibleList = currentWheelList.filter((m) => workingActiveIds.has(m.id));
+          const chosen = eligibleList[Math.floor(Math.random() * eligibleList.length)];
+          const wheelIdx = currentWheelList.findIndex((m) => m.id === chosen.id);
+
+          animateWheelToWinner(wheelIdx, currentWheelList.length, () => {
+            roundWinners.push(chosen);
+            if (state.excludePicked) {
+              workingActiveIds.delete(chosen.id);
+              chosen.active = false;
+              drawWheel();
+            }
+            setTimeout(() => pickOnePersonInRound(slotIdx + 1), 220);
+          });
+        }
+
+        pickOnePersonInRound(0);
+      }
+
+      runDrawRound(0);
+    }
+
+    // ========================================================
+    // 7. CHIA SẺ CHO LỚP (WEB SHARE API + SAO CHÉP)
+    // ========================================================
+    async function shareWithClass() {
+      const activeNames = state.members.map((m) =>
+        `${m.name}${m.tag === 'outside' ? ' (Ngoài lớp)' : ''}`
+      );
+      const shareText =
+        `🎲 Random Tên Lớp (${state.members.length} người)\n` +
+        `Cấu hình: ${state.pickCount} người/lần × ${state.drawCount} lần\n` +
+        `Danh sách: ${activeNames.join(', ')}`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Random Tên Lớp',
+            text: shareText,
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      copyPlainText(shareText, 'Đã sao chép danh sách & cấu hình để gửi cho lớp!');
+    }
+
+    function copyPlainText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (_) {
+        showToast('Không thể sao chép tự động trên trình duyệt này');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ========================================================
+    // 8. GẮN SỰ KIỆN TƯƠNG TÁC
+    // ========================================================
+    function bindEvents() {
+      window.addEventListener('resize', () => {
+        syncWheelCanvasSize();
+        resizeConfetti();
+      });
+
+      document.getElementById('mainSpinBtn').addEventListener('click', startRandomSession);
+      document.getElementById('centerSpinBtn').addEventListener('click', startRandomSession);
+      document.getElementById('wheelCanvas').addEventListener('click', startRandomSession);
+
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        state.muted = !state.muted;
+        persistState();
+        renderUI();
+        showToast(state.muted ? 'Đã tắt âm thanh' : 'Đã bật âm thanh');
+      });
+
+      document.getElementById('shareBtn').addEventListener('click', shareWithClass);
+
+      document.getElementById('copyResultBtn').addEventListener('click', () => {
+        if (!state.lastResult) return;
+        const lines = state.lastResult.rounds.map(
+          (r) => `Lần ${r.roundNumber}: ${r.winners.map((w) => w.name).join(', ')}`
+        );
+        copyPlainText(lines.join('\n'), 'Đã sao chép kết quả random!');
+      });
+
+      // Điều chỉnh số người cần random
+      const pickInput = document.getElementById('pickCountInput');
+      document.getElementById('decPickBtn').addEventListener('click', () => {
+        state.pickCount = Math.max(1, state.pickCount - 1);
+        persistState();
+        renderUI();
+      });
+      document.getElementById('incPickBtn').addEventListener('click', () => {
+        const maxVal = Math.max(1, getActiveMembers().length);
+        state.pickCount = Math.min(maxVal, state.pickCount + 1);
+        persistState();
+        renderUI();
+      });
+      pickInput.addEventListener('change', () => {
+        const maxVal = Math.max(1, getActiveMembers().length);
+        let val = parseInt(pickInput.value, 10);
+        if (isNaN(val) || val < 1) val = 1;
+        state.pickCount = Math.min(maxVal, val);
+        persistState();
+        renderUI();
+      });
+      document.querySelectorAll('.pick-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const maxVal = Math.max(1, getActiveMembers().length);
+          state.pickCount = Math.min(maxVal, Number(btn.dataset.pickPreset));
+          persistState();
+          renderUI();
+        });
+      });
+
+      // Điều chỉnh số lần random (1..20)
+      const drawInput = document.getElementById('drawCountInput');
+      document.getElementById('decDrawBtn').addEventListener('click', () => {
+        state.drawCount = Math.max(1, state.drawCount - 1);
+        persistState();
+        renderUI();
+      });
+      document.getElementById('incDrawBtn').addEventListener('click', () => {
+        state.drawCount = Math.min(20, state.drawCount + 1);
+        persistState();
+        renderUI();
+      });
+      drawInput.addEventListener('change', () => {
+        let val = parseInt(drawInput.value, 10);
+        if (isNaN(val) || val < 1) val = 1;
+        state.drawCount = Math.min(20, val);
+        persistState();
+        renderUI();
+      });
+      document.querySelectorAll('.draw-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.drawCount = Number(btn.dataset.drawPreset);
+          persistState();
+          renderUI();
+        });
+      });
+
+      document.getElementById('excludePickedToggle').addEventListener('change', (e) => {
+        state.excludePicked = e.target.checked;
+        persistState();
+      });
+
+      // Thêm người mới (mặc định tag "Ngoài lớp")
+      document.getElementById('addPersonForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (state.isSpinning) return;
+        const input = document.getElementById('newPersonInput');
+        const tagSelect = document.getElementById('newPersonTag');
+        const name = input.value.trim();
+        if (!name) {
+          showToast('Vui lòng nhập tên cần thêm');
+          input.focus();
+          return;
+        }
+        state.members.push({
+          id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          tag: tagSelect.value === 'class' ? 'class' : 'outside',
+          active: true,
+        });
+        input.value = '';
+        persistState();
+        renderUI();
+        showToast(`Đã thêm "${name}"`);
+      });
+
+      document.getElementById('restoreAllBtn').addEventListener('click', () => {
+        if (state.isSpinning) return;
+        state.members.forEach((m) => { m.active = true; });
+        persistState();
+        renderUI();
+        showToast('Đã bật lại tất cả thành viên');
+      });
+
+      document.getElementById('shuffleBtn').addEventListener('click', () => {
+        if (state.isSpinning) return;
+        for (let i = state.members.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [state.members[i], state.members[j]] = [state.members[j], state.members[i]];
+        }
+        persistState();
+        renderUI();
+        showToast('Đã xáo trộn thứ tự vòng quay');
+      });
+
+      document.getElementById('reset19Btn').addEventListener('click', () => {
+        if (state.isSpinning) return;
+        state.members = createDefault19Members();
+        state.pickCount = 1;
+        state.drawCount = 1;
+        persistState();
+        renderUI();
+        showToast('Đã khôi phục đúng 19 người của lớp');
+      });
+
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        state.history = [];
+        persistState();
+        renderHistoryBox();
+        showToast('Đã xóa lịch sử');
+      });
+    }
+
+    // Khởi chạy ứng dụng
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedState();
+      bindEvents();
+      renderUI();
+      syncWheelCanvasSize();
+      resizeConfetti();
+    });
+  </script>
+</body>
+</html>
